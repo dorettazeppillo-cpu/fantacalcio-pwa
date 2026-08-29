@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Fantacalcio Manager</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0E1A14">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fantacalcio">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW non registrato', e));
+    });
+  }
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+  :root{
+    --ink:#0E1A14;
+    --panel:#16241C;
+    --panel-2:#1C2C22;
+    --line:#2A3A30;
+    --ivory:#F2F4EE;
+    --ivory-dim:#AEBBAF;
+    --gold:#D4A94D;
+    --green:#6FCF97;
+    --red:#C0503A;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--ink);
+    color:var(--ivory);
+    font-family:'Inter',system-ui,sans-serif;
+    min-height:100vh;
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+
+  /* Scoreboard header */
+  .scoreboard{
+    background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:22px 24px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+    align-items:center;
+    justify-content:space-between;
+    position:relative;
+    overflow:hidden;
+  }
+  .scoreboard::before{
+    content:'';
+    position:absolute;
+    top:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--gold),var(--green));
+  }
+  .brand{display:flex;flex-direction:column;gap:2px;}
+  .brand .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--ivory-dim);
+  }
+  .brand h1{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:800;
+    font-size:34px;
+    margin:0;
+    letter-spacing:.01em;
+    text-transform:uppercase;
+  }
+  .credit-block{text-align:right;}
+  .credit-block .label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ivory-dim);
+    text-transform:uppercase;
+    letter-spacing:.1em;
+  }
+  .credit-num{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:800;
+    font-size:46px;
+    line-height:1;
+    color:var(--gold);
+    font-variant-numeric:tabular-nums;
+  }
+  .credit-num.negative{color:var(--red);}
+
+  /* Settings row */
+  .settings{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-top:16px;
+  }
+  .field{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    flex:1;
+    min-width:100px;
+  }
+  .field label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    color:var(--ivory-dim);
+    text-transform:uppercase;
+    letter-spacing:.08em;
+  }
+  input,select{
+    background:var(--ink);
+    border:1px solid var(--line);
+    color:var(--ivory);
+    border-radius:6px;
+    padding:8px 10px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--gold);}
+
+  /* Role budget bars */
+  .roles{
+    margin-top:22px;
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+  }
+  @media (max-width:640px){ .roles{grid-template-columns:repeat(2,1fr);} }
+  .role-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px 14px 12px;
+  }
+  .role-card .role-top{
+    display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;
+  }
+  .role-name{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:700;
+    font-size:20px;
+    text-transform:uppercase;
+  }
+  .role-pct{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ivory-dim);
+  }
+  .bar-track{
+    height:8px;
+    background:var(--ink);
+    border-radius:4px;
+    overflow:hidden;
+    border:1px solid var(--line);
+  }
+  .bar-fill{
+    height:100%;
+    background:var(--green);
+    transition:width .3s ease;
+  }
+  .bar-fill.over{background:var(--red);}
+  .role-nums{
+    display:flex;justify-content:space-between;
+    margin-top:6px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--ivory-dim);
+  }
+  .role-nums b{color:var(--ivory);font-weight:600;}
+  .slot-count{
+    margin-top:4px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ivory-dim);
+  }
+
+  /* Add player form */
+  .section-title{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:700;
+    font-size:22px;
+    text-transform:uppercase;
+    letter-spacing:.02em;
+    margin:32px 0 12px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .section-title::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background:var(--line);
+  }
+  .add-form{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:flex-end;
+  }
+  .add-form .field{min-width:120px;}
+  .add-form .field.grow{flex:2;min-width:160px;}
+  button{
+    background:var(--gold);
+    color:var(--ink);
+    border:none;
+    border-radius:6px;
+    padding:9px 18px;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:13px;
+    cursor:pointer;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    transition:filter .15s ease;
+  }
+  button:hover{filter:brightness(1.1);}
+  button.secondary{
+    background:transparent;
+    color:var(--ivory-dim);
+    border:1px solid var(--line);
+  }
+  button.danger-ghost{
+    background:transparent;
+    border:1px solid var(--red);
+    color:var(--red);
+    padding:5px 10px;
+    font-size:11px;
+  }
+
+  /* Roster table */
+  .roster{
+    margin-top:14px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .roster-row{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:10px 14px;
+    display:grid;
+    grid-template-columns:40px 1fr 90px 90px 32px;
+    gap:10px;
+    align-items:center;
+  }
+  .role-chip{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:800;
+    font-size:15px;
+    width:32px;height:32px;
+    display:flex;align-items:center;justify-content:center;
+    border-radius:50%;
+    border:1px solid var(--line);
+  }
+  .role-chip.P{color:var(--gold);border-color:var(--gold);}
+  .role-chip.D{color:var(--green);border-color:var(--green);}
+  .role-chip.C{color:#7FB6E8;border-color:#7FB6E8;}
+  .role-chip.A{color:var(--red);border-color:var(--red);}
+  .p-name{font-weight:600;font-size:14px;}
+  .p-price{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    color:var(--gold);
+    text-align:right;
+  }
+  .p-fascia{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ivory-dim);
+    text-align:right;
+  }
+  .empty-state{
+    text-align:center;
+    padding:40px 20px;
+    color:var(--ivory-dim);
+    font-size:14px;
+    border:1px dashed var(--line);
+    border-radius:var(--radius);
+  }
+  .note{
+    margin-top:28px;
+    font-size:12.5px;
+    color:var(--ivory-dim);
+    line-height:1.6;
+    border-left:2px solid var(--gold);
+    padding-left:12px;
+  }
+  .toolbar{
+    display:flex;justify-content:flex-end;gap:8px;margin-top:14px;
+  }
+
+  textarea{
+    background:var(--ink);
+    border:1px solid var(--line);
+    color:var(--ivory);
+    border-radius:6px;
+    padding:10px 12px;
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    resize:vertical;
+    min-height:70px;
+    width:100%;
+  }
+  textarea:focus{outline:none;border-color:var(--gold);}
+
+  .strategy-box{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+  }
+
+  .advice-panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .chat-log{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    max-height:420px;
+    overflow-y:auto;
+    padding-right:4px;
+  }
+  .chat-log:empty{display:none;}
+  .msg{
+    border-radius:8px;
+    padding:10px 12px;
+    font-size:13.5px;
+    line-height:1.55;
+    max-width:100%;
+  }
+  .msg.user{
+    background:var(--ink);
+    border:1px solid var(--line);
+    align-self:flex-end;
+  }
+  .msg.assistant{
+    background:var(--panel-2);
+    border-left:2px solid var(--gold);
+  }
+  .msg.assistant.loading{
+    color:var(--ivory-dim);
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+  }
+  .msg.error{
+    border-left:2px solid var(--red);
+    color:var(--red);
+  }
+  .ask-row{
+    display:flex;
+    gap:8px;
+  }
+  .ask-row input{flex:1;}
+  .ask-hint{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    color:var(--ivory-dim);
+  }
+
+  .trade-box{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .trade-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:flex-end;
+  }
+  .trade-row .field{flex:1;min-width:180px;}
+  .trade-arrow{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:700;
+    font-size:20px;
+    color:var(--gold);
+    padding-bottom:9px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="scoreboard">
+    <div class="brand">
+      <span class="eyebrow">Asta &amp; Rosa · Stagione 2026/27</span>
+      <h1>Fantacalcio Manager</h1>
+    </div>
+    <div class="credit-block">
+      <div class="label">Crediti rimasti</div>
+      <div class="credit-num" id="creditRemaining">500</div>
+    </div>
+  </div>
+
+  <div class="settings" id="settingsRow">
+    <div class="field">
+      <label>Budget totale</label>
+      <input type="number" id="totalBudget" value="500" min="1">
+    </div>
+    <div class="field">
+      <label>% Portieri</label>
+      <input type="number" id="pctP" value="5" min="0" max="100">
+    </div>
+    <div class="field">
+      <label>% Difensori</label>
+      <input type="number" id="pctD" value="18" min="0" max="100">
+    </div>
+    <div class="field">
+      <label>% Centrocampisti</label>
+      <input type="number" id="pctC" value="32" min="0" max="100">
+    </div>
+    <div class="field">
+      <label>% Attaccanti</label>
+      <input type="number" id="pctA" value="45" min="0" max="100">
+    </div>
+  </div>
+  <div class="settings" style="margin-top:8px;">
+    <div class="field">
+      <label>Slot Portieri</label>
+      <input type="number" id="slotP" value="3" min="1">
+    </div>
+    <div class="field">
+      <label>Slot Difensori</label>
+      <input type="number" id="slotD" value="8" min="1">
+    </div>
+    <div class="field">
+      <label>Slot Centrocampisti</label>
+      <input type="number" id="slotC" value="8" min="1">
+    </div>
+    <div class="field">
+      <label>Slot Attaccanti</label>
+      <input type="number" id="slotA" value="6" min="1">
+    </div>
+  </div>
+
+  <div class="roles" id="rolesGrid"></div>
+
+  <div class="section-title">Aggiungi giocatore</div>
+  <div class="add-form">
+    <div class="field grow">
+      <label>Nome</label>
+      <input type="text" id="pName" placeholder="es. Lautaro Martinez">
+    </div>
+    <div class="field">
+      <label>Ruolo</label>
+      <select id="pRole">
+        <option value="P">Portiere</option>
+        <option value="D">Difensore</option>
+        <option value="C">Centrocampista</option>
+        <option value="A" selected>Attaccante</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Prezzo pagato</label>
+      <input type="number" id="pPrice" min="1" placeholder="crediti">
+    </div>
+    <div class="field">
+      <label>Fascia (facolt.)</label>
+      <input type="text" id="pFascia" placeholder="es. Top">
+    </div>
+    <button onclick="addPlayer()">Aggiungi</button>
+  </div>
+
+  <div class="section-title">Rosa</div>
+  <div class="roster" id="rosterList"></div>
+  <div class="toolbar">
+    <button class="secondary" onclick="resetAll()">Reset rosa</button>
+  </div>
+
+  <div class="note">
+    Le percentuali di budget per ruolo sono un riferimento di partenza (schema classico): puoi modificarle liberamente in base alla tua strategia d'asta. I dati restano salvati solo su questo dispositivo/sessione.
+  </div>
+
+  <div class="section-title">Impostazioni server</div>
+  <div class="strategy-box">
+    <div class="settings">
+      <div class="field">
+        <label>URL del tuo server (Render)</label>
+        <input type="text" id="serverUrl" placeholder="https://tuoapp.onrender.com">
+      </div>
+      <div class="field">
+        <label>Password app (APP_SECRET)</label>
+        <input type="password" id="serverSecret" placeholder="la password che hai impostato su Render">
+      </div>
+    </div>
+    <span class="ask-hint" id="serverStatus">Inserisci l'indirizzo del server una sola volta: resta salvato su questo telefono.</span>
+  </div>
+
+  <div class="section-title">Regole lega &amp; strategia</div>
+  <div class="strategy-box">
+    <div class="field">
+      <label>Scrivi qui regole della tua lega e la tua strategia (mantra/classic, modificatore difesa, numero partecipanti, priorità d'asta, ecc.)</label>
+      <textarea id="strategyNotes" placeholder="Es: Lega Mantra, 8 squadre, modificatore difesa attivo, punto forte su 2 portieri top e pochi centrocampisti di fascia media..."></textarea>
+    </div>
+  </div>
+
+  <div class="section-title">Valuta uno scambio</div>
+  <div class="trade-box">
+    <div class="trade-row">
+      <div class="field">
+        <label>Cosa offro (giocatore/i)</label>
+        <input type="text" id="tradeOffer" placeholder="Es: Lookman">
+      </div>
+      <span class="trade-arrow">⇄</span>
+      <div class="field">
+        <label>Cosa ricevo (giocatore/i)</label>
+        <input type="text" id="tradeReceive" placeholder="Es: Zaccagni + Gollini">
+      </div>
+    </div>
+    <div class="field">
+      <label>Contesto aggiuntivo (facolt.): avversario forte in un ruolo, esigenze di lega, ecc.</label>
+      <textarea id="tradeNotes" placeholder="Es: il mio avversario ha bisogno di un attaccante titolare, io sono scoperto a centrocampo..."></textarea>
+    </div>
+    <div class="ask-row">
+      <button onclick="evaluateTrade()">Valuta scambio</button>
+    </div>
+  </div>
+
+  <div class="section-title">Assistente AI</div>
+  <div class="advice-panel">
+    <div class="chat-log" id="chatLog"></div>
+    <div class="ask-row">
+      <input type="text" id="adviceQuestion" placeholder="Es: chi schiero questa giornata tra Lookman e Zaccagni?">
+      <button onclick="askAdvice()">Chiedi</button>
+    </div>
+    <span class="ask-hint">Usa la tua rosa, il budget e le note di strategia qui sopra come contesto. Può cercare notizie aggiornate quando serve.</span>
+  </div>
+
+</div>
+
+<script>
+let roster = [];
+let chatHistory = [];
+
+const STORAGE_KEY = 'fm_roster';
+const SETTINGS_KEY = 'fm_settings';
+const STRATEGY_KEY = 'fm_strategyNotes';
+const SERVER_URL_KEY = 'fm_serverUrl';
+const SERVER_SECRET_KEY = 'fm_serverSecret';
+
+function loadData(){
+  try{
+    const r = localStorage.getItem(STORAGE_KEY);
+    if(r) roster = JSON.parse(r);
+  }catch(e){ roster = []; }
+  try{
+    const s = localStorage.getItem(SETTINGS_KEY);
+    if(s){
+      const cfg = JSON.parse(s);
+      document.getElementById('totalBudget').value = cfg.totalBudget ?? 500;
+      document.getElementById('pctP').value = cfg.pctP ?? 5;
+      document.getElementById('pctD').value = cfg.pctD ?? 18;
+      document.getElementById('pctC').value = cfg.pctC ?? 32;
+      document.getElementById('pctA').value = cfg.pctA ?? 45;
+      document.getElementById('slotP').value = cfg.slotP ?? 3;
+      document.getElementById('slotD').value = cfg.slotD ?? 8;
+      document.getElementById('slotC').value = cfg.slotC ?? 8;
+      document.getElementById('slotA').value = cfg.slotA ?? 6;
+    }
+  }catch(e){}
+  try{
+    const st = localStorage.getItem(STRATEGY_KEY);
+    if(st) document.getElementById('strategyNotes').value = st;
+  }catch(e){}
+  try{
+    const url = localStorage.getItem(SERVER_URL_KEY);
+    if(url) document.getElementById('serverUrl').value = url;
+    const secret = localStorage.getItem(SERVER_SECRET_KEY);
+    if(secret) document.getElementById('serverSecret').value = secret;
+  }catch(e){}
+  render();
+}
+
+function saveStrategyDebounced(){
+  clearTimeout(saveStrategyDebounced._t);
+  saveStrategyDebounced._t = setTimeout(()=>{
+    localStorage.setItem(STRATEGY_KEY, document.getElementById('strategyNotes').value);
+  }, 400);
+}
+
+function saveServerConfig(){
+  localStorage.setItem(SERVER_URL_KEY, document.getElementById('serverUrl').value.trim());
+  localStorage.setItem(SERVER_SECRET_KEY, document.getElementById('serverSecret').value);
+}
+
+function saveRoster(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(roster));
+}
+function saveSettings(){
+  const cfg = {
+    totalBudget:+document.getElementById('totalBudget').value,
+    pctP:+document.getElementById('pctP').value,
+    pctD:+document.getElementById('pctD').value,
+    pctC:+document.getElementById('pctC').value,
+    pctA:+document.getElementById('pctA').value,
+    slotP:+document.getElementById('slotP').value,
+    slotD:+document.getElementById('slotD').value,
+    slotC:+document.getElementById('slotC').value,
+    slotA:+document.getElementById('slotA').value,
+  };
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg));
+}
+
+function addPlayer(){
+  const name = document.getElementById('pName').value.trim();
+  const role = document.getElementById('pRole').value;
+  const price = +document.getElementById('pPrice').value;
+  const fascia = document.getElementById('pFascia').value.trim();
+  if(!name || !price || price<=0){ return; }
+  roster.push({id:Date.now(), name, role, price, fascia});
+  document.getElementById('pName').value='';
+  document.getElementById('pPrice').value='';
+  document.getElementById('pFascia').value='';
+  saveRoster();
+  render();
+}
+
+function removePlayer(id){
+  roster = roster.filter(p=>p.id!==id);
+  saveRoster();
+  render();
+}
+
+function resetAll(){
+  if(!confirm('Svuotare tutta la rosa?')) return;
+  roster = [];
+  saveRoster();
+  render();
+}
+
+const ROLE_LABELS = {P:'Portieri', D:'Difensori', C:'Centrocampisti', A:'Attaccanti'};
+
+function render(){
+  const total = +document.getElementById('totalBudget').value || 0;
+  const pct = {
+    P:+document.getElementById('pctP').value,
+    D:+document.getElementById('pctD').value,
+    C:+document.getElementById('pctC').value,
+    A:+document.getElementById('pctA').value,
+  };
+  const slots = {
+    P:+document.getElementById('slotP').value,
+    D:+document.getElementById('slotD').value,
+    C:+document.getElementById('slotC').value,
+    A:+document.getElementById('slotA').value,
+  };
+
+  const spentByRole = {P:0,D:0,C:0,A:0};
+  const countByRole = {P:0,D:0,C:0,A:0};
+  roster.forEach(p=>{ spentByRole[p.role]+=p.price; countByRole[p.role]+=1; });
+  const totalSpent = Object.values(spentByRole).reduce((a,b)=>a+b,0);
+  const remaining = total - totalSpent;
+
+  const creditEl = document.getElementById('creditRemaining');
+  creditEl.textContent = remaining;
+  creditEl.classList.toggle('negative', remaining<0);
+
+  const rolesGrid = document.getElementById('rolesGrid');
+  rolesGrid.innerHTML = '';
+  ['P','D','C','A'].forEach(r=>{
+    const allocated = Math.round(total * (pct[r]/100));
+    const spent = spentByRole[r];
+    const pctUsed = allocated>0 ? Math.min(100,(spent/allocated)*100) : 0;
+    const over = spent>allocated;
+    const card = document.createElement('div');
+    card.className='role-card';
+    card.innerHTML = `
+      <div class="role-top">
+        <span class="role-name">${r}</span>
+        <span class="role-pct">${pct[r]}%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${over?'over':''}" style="width:${pctUsed}%"></div></div>
+      <div class="role-nums"><span>Speso <b>${spent}</b></span><span>Budget <b>${allocated}</b></span></div>
+      <div class="slot-count">Slot: ${countByRole[r]}/${slots[r]}</div>
+    `;
+    rolesGrid.appendChild(card);
+  });
+
+  const rosterList = document.getElementById('rosterList');
+  rosterList.innerHTML = '';
+  if(roster.length===0){
+    rosterList.innerHTML = `<div class="empty-state">Nessun giocatore in rosa. Aggiungine uno dal modulo qui sopra.</div>`;
+  } else {
+    const order = {P:0,D:1,C:2,A:3};
+    const sorted = [...roster].sort((a,b)=> order[a.role]-order[b.role] || b.price-a.price);
+    sorted.forEach(p=>{
+      const row = document.createElement('div');
+      row.className='roster-row';
+      row.innerHTML = `
+        <span class="role-chip ${p.role}">${p.role}</span>
+        <span class="p-name">${p.name}</span>
+        <span class="p-price">${p.price} cr.</span>
+        <span class="p-fascia">${p.fascia||''}</span>
+        <button class="danger-ghost" onclick="removePlayer(${p.id})">✕</button>
+      `;
+      rosterList.appendChild(row);
+    });
+  }
+}
+
+function renderChat(){
+  const log = document.getElementById('chatLog');
+  log.innerHTML = '';
+  chatHistory.forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'msg ' + m.role + (m.loading?' loading':'') + (m.error?' error':'');
+    div.textContent = m.text;
+    log.appendChild(div);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+
+async function evaluateTrade(){
+  const offer = document.getElementById('tradeOffer').value.trim();
+  const receive = document.getElementById('tradeReceive').value.trim();
+  const notes = document.getElementById('tradeNotes').value.trim();
+  if(!offer || !receive){
+    alert('Compila sia "Cosa offro" che "Cosa ricevo".');
+    return;
+  }
+  const question = `Valuta questo scambio: offro ${offer}, ricevo ${receive}.${notes ? ' Contesto aggiuntivo: '+notes : ''} Conviene? Motiva la risposta.`;
+  document.getElementById('adviceQuestion').value = question;
+  await askAdvice();
+}
+
+async function askAdvice(){
+  const input = document.getElementById('adviceQuestion');
+  const question = input.value.trim();
+  if(!question) return;
+
+  const serverUrl = document.getElementById('serverUrl').value.trim().replace(/\/$/,'');
+  const serverSecret = document.getElementById('serverSecret').value;
+  if(!serverUrl){
+    alert('Inserisci prima l\'URL del tuo server nella sezione "Impostazioni server" qui sopra.');
+    return;
+  }
+
+  input.value = '';
+  chatHistory.push({role:'user', text: question});
+  const loadingMsg = {role:'assistant', text:'Sto cercando le informazioni più aggiornate…', loading:true};
+  chatHistory.push(loadingMsg);
+  renderChat();
+
+  try{
+    const total = +document.getElementById('totalBudget').value || 0;
+    const context = {
+      roster,
+      settings: {
+        totalBudget: total,
+        pctP:+document.getElementById('pctP').value,
+        pctD:+document.getElementById('pctD').value,
+        pctC:+document.getElementById('pctC').value,
+        pctA:+document.getElementById('pctA').value,
+      },
+      strategy: document.getElementById('strategyNotes').value
+    };
+
+    const response = await fetch(serverUrl + "/api/ask", {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-app-secret": serverSecret
+      },
+      body: JSON.stringify({ context, question })
+    });
+    const data = await response.json();
+    if(data.error){
+      loadingMsg.text = data.error;
+      loadingMsg.error = true;
+    } else {
+      loadingMsg.text = data.answer || 'Non sono riuscito a generare una risposta, riprova.';
+    }
+    loadingMsg.loading = false;
+  }catch(e){
+    console.error('advice error', e);
+    loadingMsg.text = 'Errore nel contattare il server. Controlla l\'URL nelle impostazioni e che il server sia online.';
+    loadingMsg.loading = false;
+    loadingMsg.error = true;
+  }
+  renderChat();
+}
+
+document.getElementById('adviceQuestion').addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){ askAdvice(); }
+});
+document.getElementById('strategyNotes').addEventListener('input', saveStrategyDebounced);
+document.getElementById('serverUrl').addEventListener('input', saveServerConfig);
+document.getElementById('serverSecret').addEventListener('input', saveServerConfig);
+
+document.getElementById('settingsRow').addEventListener('input', ()=>{ saveSettings(); render(); });
+['slotP','slotD','slotC','slotA'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{ saveSettings(); render(); });
+});
+
+loadData();
+</script>
+</body>
+</html>
